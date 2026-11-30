@@ -59,23 +59,22 @@
 
         <nav class="nav-menu" id="navMenu" aria-label="Servicios">
             <ul>
-                <li><a href="#vitrina" data-categoria="Packs">1. Packs</a></li>
-                <li><a href="#vitrina" data-categoria="Videos">2. Videos</a></li>
-                <li><a href="#vitrina" data-categoria="Citas">3. Citas y conexiones sociales</a></li>
+                <li><a href="#vitrina" data-categoria="Todos">1. Todos</a></li>
+                <li><a href="#vitrina" data-categoria="Masajes">2. Masajes</a></li>
+                <li><a href="#vitrina" data-categoria="Compañia">3. Compañía</a></li>
                 <li><a href="#vitrina" data-categoria="Locales">4. Locales</a></li>
-                <li><a href="#vitrina" data-categoria="Compañia">5. Compañía</a></li>
-                <li><a href="#vitrina" data-categoria="Relajacion">6. Relajación</a></li>
+                <li><a href="#vitrina" data-categoria="Citas">5. Citas y conexiones</a></li>
+                <li><a href="#vitrina" data-categoria="VideoLlamada">6. Video llamada</a></li>
             </ul>
         </nav>
 
         <div class="banner-tabs" role="toolbar" aria-label="Filtrar por servicio">
             <button type="button" class="tab-btn active" data-categoria="Todos">Todos</button>
-            <button type="button" class="tab-btn" data-categoria="Packs">Packs</button>
-            <button type="button" class="tab-btn" data-categoria="Videos">Videos</button>
-            <button type="button" class="tab-btn" data-categoria="Citas">Citas y conexiones</button>
-            <button type="button" class="tab-btn" data-categoria="Locales">Locales</button>
+            <button type="button" class="tab-btn" data-categoria="Masajes">Masajes</button>
             <button type="button" class="tab-btn" data-categoria="Compañia">Compañía</button>
-            <button type="button" class="tab-btn" data-categoria="Relajacion">Relajación</button>
+            <button type="button" class="tab-btn" data-categoria="Locales">Locales</button>
+            <button type="button" class="tab-btn" data-categoria="Citas">Citas y conexiones</button>
+            <button type="button" class="tab-btn" data-categoria="VideoLlamada">Video llamada</button>
         </div>
     </header>
 
@@ -83,8 +82,8 @@
 
         <div class="demo-notice" role="note">
             <strong>Versión de demostración.</strong>
-            Las cuentas, suscripciones y publicaciones existen solo en tu navegador y se pierden al recargar.
-            El control real de permisos requiere un servidor (siguiente etapa).
+            Las cuentas, contraseñas, suscripciones y publicaciones existen solo en tu navegador y se pierden al recargar
+            (al recargar hay que volver a crear el administrador). El control real de acceso requiere un servidor (siguiente etapa).
         </div>
 
         <!-- Barra de sesión: solo aparece con una cuenta iniciada -->
@@ -108,6 +107,18 @@
                     <input type="text" id="cuentaNombre" maxlength="60" required>
                 </div>
                 <div class="form-group">
+                    <label for="cuentaUsuario">Usuario (3 a 30 caracteres: letras, números, punto, guion):</label>
+                    <input type="text" id="cuentaUsuario" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+                </div>
+                <div class="form-group">
+                    <label for="cuentaClave">Contraseña (mín. 8, con letras y números):</label>
+                    <input type="password" id="cuentaClave" minlength="8" maxlength="72" autocomplete="new-password" required>
+                </div>
+                <div class="form-group">
+                    <label for="cuentaClave2">Repetir contraseña:</label>
+                    <input type="password" id="cuentaClave2" maxlength="72" autocomplete="new-password" required>
+                </div>
+                <div class="form-group">
                     <label for="cuentaRol">Tipo de cuenta:</label>
                     <select id="cuentaRol">
                         <option value="modelo">Modelo</option>
@@ -126,6 +137,51 @@
                 <button type="submit" class="btn-gold">Crear cuenta</button>
             </form>
 
+            <form class="card" id="formMarca" novalidate>
+                <h3>Sello de agua en fotos</h3>
+                <p class="muted">Se estampa sobre las fotos que ve el público (tarjetas y fichas). No se aplica a videos.
+                    Configura, revisa la vista previa y pulsa "Aplicar sello".</p>
+                <div class="marca-layout">
+                    <div class="marca-controles">
+                        <label class="check-label">
+                            <input type="checkbox" id="marcaActiva"> Activar sello de agua
+                        </label>
+                        <div class="form-group">
+                            <label for="marcaTexto">Texto del sello:</label>
+                            <input type="text" id="marcaTexto" maxlength="40" value="Dulces &amp; Cariñosas">
+                        </div>
+                        <fieldset class="form-group">
+                            <legend>Posición</legend>
+                            <div class="segmented">
+                                <label class="seg"><input type="radio" name="marcaPos" value="centro"> Centro</label>
+                                <label class="seg"><input type="radio" name="marcaPos" value="abajo-derecha" checked> Abajo derecha</label>
+                                <label class="seg"><input type="radio" name="marcaPos" value="abajo-izquierda"> Abajo izquierda</label>
+                                <label class="seg"><input type="radio" name="marcaPos" value="arriba-izquierda"> Arriba izquierda</label>
+                                <label class="seg"><input type="radio" name="marcaPos" value="diagonal"> Repetido en diagonal</label>
+                            </div>
+                        </fieldset>
+                        <fieldset class="form-group">
+                            <legend>Tamaño</legend>
+                            <div class="segmented">
+                                <label class="seg"><input type="radio" name="marcaTam" value="S"> Pequeño</label>
+                                <label class="seg"><input type="radio" name="marcaTam" value="M" checked> Mediano</label>
+                                <label class="seg"><input type="radio" name="marcaTam" value="L"> Grande</label>
+                            </div>
+                        </fieldset>
+                        <div class="form-group">
+                            <label for="marcaOpacidad">Opacidad: <span id="marcaOpacidadVal">40%</span></label>
+                            <input type="range" id="marcaOpacidad" min="10" max="80" step="5" value="40">
+                        </div>
+                        <p class="form-msg" id="msgMarca" role="status" aria-live="polite"></p>
+                        <button type="submit" class="btn-gold">Aplicar sello</button>
+                    </div>
+                    <div class="marca-vista">
+                        <p class="muted">Vista previa</p>
+                        <div class="media-frame"><canvas id="marcaPreview" width="360" height="480" aria-label="Vista previa del sello de agua"></canvas></div>
+                    </div>
+                </div>
+            </form>
+
             <div class="card">
                 <h3>Cuentas</h3>
                 <p class="form-msg" id="msgAdmin" role="status" aria-live="polite"></p>
@@ -134,6 +190,7 @@
                         <thead>
                             <tr>
                                 <th scope="col">Nombre</th>
+                                <th scope="col">Usuario</th>
                                 <th scope="col">Tipo</th>
                                 <th scope="col">Ubicación</th>
                                 <th scope="col">Estado</th>
@@ -178,6 +235,32 @@
                     <label for="modeloDesc">Descripción:</label>
                     <textarea id="modeloDesc" rows="3" maxlength="400" required></textarea>
                 </div>
+
+                <fieldset class="form-group">
+                    <legend>Datos para la vista rápida (aparecen al pasar el cursor sobre la foto)</legend>
+                    <div class="form-group">
+                        <label for="modeloEdad">Edad (18 o más):</label>
+                        <input type="number" id="modeloEdad" min="18" max="99" step="1" inputmode="numeric" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="modeloMedidas">Medidas (opcional):</label>
+                        <input type="text" id="modeloMedidas" maxlength="30" placeholder="Ej: 90-60-90">
+                    </div>
+                    <div class="form-group">
+                        <label for="modeloProductos">Productos (opcional):</label>
+                        <input type="text" id="modeloProductos" maxlength="120" placeholder="Ej: packs, videos personalizados">
+                    </div>
+                    <div class="form-group">
+                        <label for="modeloHorarios">Horarios de atención:</label>
+                        <input type="text" id="modeloHorarios" maxlength="80" placeholder="Ej: Lun a Dom, 10:00 a 22:00" required>
+                    </div>
+                    <fieldset class="form-group">
+                        <legend>Atención (marca al menos una)</legend>
+                        <label class="check-label"><input type="checkbox" name="modeloAtencion" value="hoteles"> Hoteles</label>
+                        <label class="check-label"><input type="checkbox" name="modeloAtencion" value="depto"> Departamento propio</label>
+                        <label class="check-label"><input type="checkbox" name="modeloAtencion" value="domicilio"> Domicilio</label>
+                    </fieldset>
+                </fieldset>
 
                 <fieldset class="form-group">
                     <legend>Servicios y valores (máx. 10)</legend>
@@ -255,6 +338,24 @@
                 </div>
 
                 <fieldset class="form-group">
+                    <legend>Datos para la vista rápida (aparecen al pasar el cursor sobre la foto)</legend>
+                    <div class="form-group">
+                        <label for="localProductos">Productos (opcional):</label>
+                        <input type="text" id="localProductos" maxlength="120" placeholder="Ej: aceites, bebidas">
+                    </div>
+                    <div class="form-group">
+                        <label for="localHorarios">Horarios de atención:</label>
+                        <input type="text" id="localHorarios" maxlength="80" placeholder="Ej: Lun a Sáb, 11:00 a 23:00" required>
+                    </div>
+                    <fieldset class="form-group">
+                        <legend>Atención (marca al menos una)</legend>
+                        <label class="check-label"><input type="checkbox" name="localAtencion" value="hoteles"> Hoteles</label>
+                        <label class="check-label"><input type="checkbox" name="localAtencion" value="depto"> Departamento propio</label>
+                        <label class="check-label"><input type="checkbox" name="localAtencion" value="domicilio"> Domicilio</label>
+                    </fieldset>
+                </fieldset>
+
+                <fieldset class="form-group">
                     <legend>Servicios y valores (máx. 10)</legend>
                     <div class="inline-fields">
                         <input type="text" id="localServNombre" maxlength="50" placeholder="Servicio" aria-label="Nombre del servicio">
@@ -265,7 +366,7 @@
                 </fieldset>
 
                 <fieldset class="form-group">
-                    <legend>Fotos del local (máx. 6, opcional)</legend>
+                    <legend>Fotos del local (máx. 8, opcional)</legend>
                     <p class="muted">Se recortan y optimizan automáticamente a 720 × 960 px (formato vertical 3:4), igual que las fotos de modelos.</p>
                     <input type="file" id="localFoto" accept="image/jpeg,image/png,image/webp" multiple aria-label="Subir fotos del local">
                     <div class="thumbs" id="localFotos"></div>
@@ -289,7 +390,7 @@
         <!-- MODO ESTÁNDAR: la vitrina se ve siempre -->
         <section id="vitrina" class="role-section vitrina active">
             <h2 id="vitrinaTitulo">Publicaciones activas</h2>
-            <p>Explora modelos y locales con las pestañas superiores o el menú.</p>
+            <p>Explora modelos y locales con las pestañas superiores o el menú. Pasa el cursor (o toca) la foto para ver los datos.</p>
             <p class="muted" id="vitrinaResumen" role="status" aria-live="polite"></p>
             <div id="contenedorBanners" class="banners-grid" aria-live="polite"></div>
         </section>
@@ -297,26 +398,46 @@
     </main>
 
     <!-- LOGIN -->
-    <dialog id="loginDialog" aria-labelledby="loginTitulo">
+    <dialog id="loginDialog" aria-label="Acceso a la cuenta">
         <button type="button" class="btn-outline dialog-close" id="loginCerrar" aria-label="Cerrar">&#10005;</button>
-        <form id="formLogin" novalidate>
-            <h2 class="perfil-titulo" id="loginTitulo">Ingresar a mi cuenta</h2>
-            <p class="muted">Demostración: por ahora el acceso no pide clave. La autenticación real llega con el backend.</p>
 
-            <fieldset class="form-group">
-                <legend>Tipo de perfil</legend>
-                <div class="segmented">
-                    <label class="seg"><input type="radio" name="loginRol" value="admin" checked> Administrador</label>
-                    <label class="seg"><input type="radio" name="loginRol" value="modelo"> Modelo</label>
-                    <label class="seg"><input type="radio" name="loginRol" value="local"> Local</label>
-                </div>
-            </fieldset>
-
+        <!-- Primer uso: aún no existe administrador -->
+        <form id="formAdminInicial" novalidate hidden>
+            <h2 class="perfil-titulo">Crear administrador</h2>
+            <p class="muted">Aún no existe un administrador. Crea el primero; quedará con la sesión iniciada.
+                Demostración: la cuenta vive solo en este navegador. En producción el primer administrador se crea desde el servidor.</p>
             <div class="form-group">
-                <label for="loginCuenta">Cuenta:</label>
-                <select id="loginCuenta"></select>
+                <label for="adminNombre">Nombre:</label>
+                <input type="text" id="adminNombre" maxlength="60" autocomplete="name" required>
             </div>
+            <div class="form-group">
+                <label for="adminUsuario">Usuario (3 a 30 caracteres: letras, números, punto, guion):</label>
+                <input type="text" id="adminUsuario" maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+            </div>
+            <div class="form-group">
+                <label for="adminClave">Contraseña (mín. 8, con letras y números):</label>
+                <input type="password" id="adminClave" maxlength="72" autocomplete="new-password" required>
+            </div>
+            <div class="form-group">
+                <label for="adminClave2">Repetir contraseña:</label>
+                <input type="password" id="adminClave2" maxlength="72" autocomplete="new-password" required>
+            </div>
+            <p class="form-msg" id="msgAdminInicial" role="alert"></p>
+            <button type="submit" class="btn-gold">Crear administrador</button>
+        </form>
 
+        <!-- Acceso normal: el tipo de cuenta lo determina el usuario, no se elige -->
+        <form id="formLogin" novalidate hidden>
+            <h2 class="perfil-titulo">Ingresar a mi cuenta</h2>
+            <p class="muted">Ingresa con el usuario y la contraseña que te entregó el administrador.</p>
+            <div class="form-group">
+                <label for="loginUsuario">Usuario:</label>
+                <input type="text" id="loginUsuario" maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+            </div>
+            <div class="form-group">
+                <label for="loginClave">Contraseña:</label>
+                <input type="password" id="loginClave" maxlength="72" autocomplete="current-password" required>
+            </div>
             <p class="form-msg" id="msgLogin" role="alert"></p>
             <button type="submit" class="btn-gold">Entrar</button>
         </form>
