@@ -3,14 +3,14 @@
 /* ==========================================================
    Portal Dulces & Cariñosas - demostración
    Modo estándar (sin cuenta): ve todas las publicaciones.
-   Con login: Administrador · Modelo · Local.
-   IMPORTANTE: todo vive en memoria del navegador. Los permisos aquí
-   son de demostración; el control real exige backend (siguiente etapa).
+   Con login (usuario + contraseña): Administrador · Modelo · Local.
+   IMPORTANTE: todo vive en memoria del navegador. El acceso y los permisos
+   de esta demo no son seguridad real; eso exige backend (siguiente etapa).
    ========================================================== */
 
 const FOTO_ANCHO = 720;
 const FOTO_ALTO = 960;                       // formato estándar 3:4
-const MAX_FOTOS = 6;
+const MAX_FOTOS = { modelo: 6, local: 8 };   // límite de fotos por tipo de cuenta
 const MAX_VIDEOS = 2;
 const MAX_FOTO_BYTES = 10 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
@@ -20,35 +20,50 @@ const TIPOS_VIDEO = ['video/mp4', 'video/webm'];
 
 const ROLES = { admin: 'Administrador', modelo: 'Modelo', local: 'Local' };
 
+// Banner principal: Todos · Masajes · Compañía · Locales · Citas y conexiones · Video llamada
 const NOMBRES_SERVICIO = {
-    Packs: 'Packs',
-    Videos: 'Videos',
-    Citas: 'Citas y conexiones sociales',
-    Locales: 'Locales',
+    Masajes: 'Masajes',
     'Compañia': 'Compañía',
-    Relajacion: 'Relajación'
+    Locales: 'Locales',
+    Citas: 'Citas y conexiones',
+    VideoLlamada: 'Video llamada'
 };
 
 const CATEGORIAS_POR_ROL = {
-    modelo: ['Compañia', 'Packs', 'Videos', 'Citas', 'Relajacion'],
-    local: ['Locales', 'Relajacion', 'Citas']
+    modelo: ['Compañia', 'Masajes', 'Citas', 'VideoLlamada'],
+    local: ['Locales', 'Masajes', 'Citas']
 };
 
+const ATENCION = {
+    hoteles: 'Hoteles',
+    depto: 'Departamento propio',
+    domicilio: 'Domicilio'
+};
+
+// Contraseñas: PBKDF2-SHA256 con sal aleatoria; en memoria solo queda el hash
+const PBKDF2_ITERACIONES = 150000;
+const CLAVE_MIN = 8;
+const CLAVE_MAX = 72;
+const MAX_FALLOS = 5;
+const BLOQUEO_MS = 30 * 1000;
+
+const POSICIONES_MARCA = ['centro', 'abajo-derecha', 'abajo-izquierda', 'arriba-izquierda', 'diagonal'];
+const TAMANOS_MARCA = { S: 0.045, M: 0.07, L: 0.10 };   // alto del texto respecto al alto de la imagen
+
 const estado = {
-    cuentas: [
-        { id: 1, nombre: 'Administrador', rol: 'admin', habilitada: true, suscripcion: true },
-        { id: 2, nombre: 'Modelo de prueba', rol: 'modelo', habilitada: true, suscripcion: false },
-        { id: 3, nombre: 'Local de prueba', rol: 'local', habilitada: true, suscripcion: false }
-    ],
+    cuentas: [],            // sin cuentas de ejemplo: el primer administrador se crea en el primer ingreso
     publicaciones: [],
     sesionId: null,
     panelAbierto: null,
     filtro: 'Todos',
     filtroRegion: '',
     filtroComuna: '',
-    siguienteCuenta: 4,
-    siguientePub: 1
+    siguienteCuenta: 1,
+    siguientePub: 1,
+    marcaAgua: { activa: false, texto: 'Dulces & Cariñosas', posicion: 'abajo-derecha', tamano: 'M', opacidad: 40 }
 };
+
+const intentosLogin = { fallos: 0, bloqueadoHasta: 0 };
 
 // Borradores de edición de la sesión actual
 let borradores = nuevosBorradores();
@@ -168,12 +183,12 @@ function aplicarFiltroUbicacion() {
     $('vitrina').scrollIntoView();
 }
 
-// Un formulario de publicación: al cambiar la región se recargan sus comunas
-function cambiarRegionFormulario(rol) {
-    poblarComunas($(rol + 'Comuna'), $(rol + 'Region').value, 'Selecciona una comuna');
+// Un formulario de publicación o de cuenta: al cambiar la región se recargan sus comunas
+function cambiarRegionFormulario(prefijo) {
+    poblarComunas($(prefijo + 'Comuna'), $(prefijo + 'Region').value, 'Selecciona una comuna');
 }
 
-/* ---------- Cuentas y permisos ---------- */
+/* ---------- Cuentas, contraseñas y permisos ---------- */
 
 function cuentaActual() {
     return estado.cuentas.find(c => c.id === estado.sesionId) || null;
@@ -182,6 +197,10 @@ function cuentaActual() {
 function rolActual() {
     const c = cuentaActual();
     return c && c.habilitada ? c.rol : null;
+}
+
+function hayAdmin() {
+    return estado.cuentas.some(c => c.rol === 'admin');
 }
 
 function pubDe(cuentaId) {
@@ -197,6 +216,69 @@ function puedePublicar(rol) {
 function publicacionVisible(pub) {
     const cuenta = estado.cuentas.find(c => c.id === pub.cuentaId);
     return pub.activo && !!cuenta && cuenta.habilitada && cuenta.suscripcion;
+}
+
+function cifradoDisponible() {
+    return !!(window.crypto && window.crypto.subtle);
+}
+
+async function derivarClave(clave, sal) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(clave), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+        { name: 'PBKDF2', salt: sal, iterations: PBKDF2_ITERACIONES, hash: 'SHA-256' }, base, 256);
+    return new Uint8Array(bits);
+}
+
+function iguales(a, b) {
+    if (a.length !== b.length) return false;
+    let dif = 0;
+    for (let i = 0; i < a.length; i++) dif |= a[i] ^ b[i];
+    return dif === 0;
+}
+
+function normalizarUsuario(valor) {
+    return String(valor || '').trim().toLowerCase();
+}
+
+// Devuelve el texto del error o '' si es válido
+function errorUsuario(usuario) {
+    if (!/^[a-z0-9._-]{3,30}$/.test(usuario)) {
+        return 'El usuario debe tener de 3 a 30 caracteres: letras, números, punto, guion o guion bajo.';
+    }
+    if (estado.cuentas.some(c => c.usuario === usuario)) return 'Ese usuario ya existe.';
+    return '';
+}
+
+function errorClave(clave, clave2, usuario) {
+    if (clave.length < CLAVE_MIN) return 'La contraseña debe tener al menos ' + CLAVE_MIN + ' caracteres.';
+    if (clave.length > CLAVE_MAX) return 'La contraseña no puede superar ' + CLAVE_MAX + ' caracteres.';
+    if (!/[A-Za-z]/.test(clave) || !/\d/.test(clave)) return 'La contraseña debe combinar letras y números.';
+    if (clave.toLowerCase() === usuario) return 'La contraseña no puede ser igual al usuario.';
+    if (clave !== clave2) return 'Las contraseñas no coinciden.';
+    return '';
+}
+
+async function nuevaCuenta({ nombre, usuario, rol, clave, region = '', comuna = '' }) {
+    const sal = crypto.getRandomValues(new Uint8Array(16));
+    const hash = await derivarClave(clave, sal);
+    // Se vuelve a comprobar justo antes de guardar: durante la derivación otra solicitud
+    // (doble clic) pudo crear el administrador o el mismo usuario.
+    if (rol === 'admin' && hayAdmin()) throw new Error('Ya existe un administrador.');
+    if (estado.cuentas.some(c => c.usuario === usuario)) throw new Error('Ese usuario ya existe.');
+    const cuenta = {
+        id: estado.siguienteCuenta++,
+        nombre,
+        usuario,
+        rol,
+        region,
+        comuna,
+        habilitada: true,
+        suscripcion: rol === 'admin',
+        sal,
+        hash
+    };
+    estado.cuentas.push(cuenta);
+    return cuenta;
 }
 
 /* ---------- Validación de mayoría de edad ---------- */
@@ -264,52 +346,86 @@ function filtrarServicio(categoria) {
 
 /* ---------- Login y sesión ---------- */
 
-function rolSeleccionadoLogin() {
-    const marcado = document.querySelector('input[name="loginRol"]:checked');
-    return marcado ? marcado.value : 'admin';
-}
-
-function poblarCuentasLogin() {
-    const rol = rolSeleccionadoLogin();
-    const select = $('loginCuenta');
-    select.replaceChildren();
-
-    const cuentas = estado.cuentas.filter(c => c.rol === rol);
-    if (cuentas.length === 0) {
-        select.appendChild(el('option', { text: 'No hay cuentas de este tipo', attrs: { value: '' } }));
-        return;
-    }
-    cuentas.forEach(c => {
-        select.appendChild(el('option', {
-            text: c.nombre + (c.habilitada ? '' : ' — deshabilitada'),
-            attrs: { value: String(c.id) }
-        }));
-    });
-}
-
 function abrirLogin() {
     if (cuentaActual()) {
         // Con sesión iniciada, el botón lleva al panel
-        abrirPanel(estado.sesionId ? cuentaActual().rol : null);
+        abrirPanel(cuentaActual().rol);
         return;
     }
+    // Sin administrador se ofrece crearlo; con administrador solo existe el acceso normal,
+    // sin selector de tipo de usuario (el tipo lo determina la cuenta).
+    const primerUso = !hayAdmin();
+    $('formAdminInicial').hidden = !primerUso;
+    $('formLogin').hidden = primerUso;
+    $('formAdminInicial').reset();
+    $('formLogin').reset();
+    mensaje('msgAdminInicial', '', false);
     mensaje('msgLogin', '', false);
-    poblarCuentasLogin();
     $('loginDialog').showModal();
 }
 
-function entrar(evento) {
-    evento.preventDefault();
-    const cuenta = estado.cuentas.find(c => c.id === Number($('loginCuenta').value));
-    if (!cuenta) return mensaje('msgLogin', 'Selecciona una cuenta.', true);
-    if (!cuenta.habilitada) {
-        return mensaje('msgLogin', 'Esta cuenta está deshabilitada. Contacta al administrador.', true);
-    }
+function iniciarSesion(cuenta) {
     estado.sesionId = cuenta.id;
     borradores = nuevosBorradores();
     $('loginDialog').close();
     actualizarSesion();
     abrirPanel(cuenta.rol);
+}
+
+async function crearAdminInicial(evento) {
+    evento.preventDefault();
+    if (hayAdmin()) return mensaje('msgAdminInicial', 'Ya existe un administrador.', true);   // solo la primera vez
+    if (!cifradoDisponible()) {
+        return mensaje('msgAdminInicial', 'Este navegador no permite contraseñas seguras aquí (usa una página HTTPS).', true);
+    }
+    const nombre = $('adminNombre').value.trim();
+    const usuario = normalizarUsuario($('adminUsuario').value);
+    const clave = $('adminClave').value;
+    const error = (!nombre && 'Ingresa un nombre.') || errorUsuario(usuario) ||
+        errorClave(clave, $('adminClave2').value, usuario);
+    if (error) return mensaje('msgAdminInicial', error, true);
+
+    let cuenta;
+    try {
+        cuenta = await nuevaCuenta({ nombre, usuario, rol: 'admin', clave });
+    } catch (e) {
+        return mensaje('msgAdminInicial', e.message, true);
+    }
+    $('formAdminInicial').reset();
+    iniciarSesion(cuenta);
+}
+
+async function entrar(evento) {
+    evento.preventDefault();
+    if (!cifradoDisponible()) {
+        return mensaje('msgLogin', 'Este navegador no permite contraseñas seguras aquí (usa una página HTTPS).', true);
+    }
+    const restante = intentosLogin.bloqueadoHasta - Date.now();
+    if (restante > 0) {
+        return mensaje('msgLogin', 'Demasiados intentos. Espera ' + Math.ceil(restante / 1000) + ' segundos.', true);
+    }
+
+    const usuario = normalizarUsuario($('loginUsuario').value);
+    const clave = $('loginClave').value;
+    const cuenta = estado.cuentas.find(c => c.usuario === usuario) || null;
+
+    // Se deriva siempre (aunque el usuario no exista) para no revelar qué usuarios hay
+    const hash = await derivarClave(clave, cuenta ? cuenta.sal : new Uint8Array(16));
+    if (!cuenta || !iguales(hash, cuenta.hash)) {
+        intentosLogin.fallos++;
+        if (intentosLogin.fallos >= MAX_FALLOS) {
+            intentosLogin.fallos = 0;
+            intentosLogin.bloqueadoHasta = Date.now() + BLOQUEO_MS;
+        }
+        $('loginClave').value = '';
+        return mensaje('msgLogin', 'Usuario o contraseña incorrectos.', true);
+    }
+    intentosLogin.fallos = 0;
+    if (!cuenta.habilitada) {
+        return mensaje('msgLogin', 'Esta cuenta está deshabilitada. Contacta al administrador.', true);
+    }
+    $('formLogin').reset();
+    iniciarSesion(cuenta);
 }
 
 function salir() {
@@ -352,8 +468,12 @@ function abrirPanel(rol) {
     estado.panelAbierto = rol;
     actualizarBotonPanel();
 
-    if (rol === 'admin') renderAdmin();
-    else prepararPanel(rol);
+    if (rol === 'admin') {
+        renderAdmin();
+        cargarFormularioMarca();
+    } else {
+        prepararPanel(rol);
+    }
     $(rol).scrollIntoView();
 }
 
@@ -366,29 +486,35 @@ function alternarPanel() {
 
 /* ---------- Administración (solo cuenta Admin) ---------- */
 
-function crearCuenta(evento) {
+async function crearCuenta(evento) {
     evento.preventDefault();
     if (rolActual() !== 'admin') return;
+    if (!cifradoDisponible()) {
+        return mensaje('msgCuenta', 'Este navegador no permite contraseñas seguras aquí (usa una página HTTPS).', true);
+    }
     const nombre = $('cuentaNombre').value.trim();
+    const usuario = normalizarUsuario($('cuentaUsuario').value);
+    const clave = $('cuentaClave').value;
     const rol = $('cuentaRol').value;
-    if (!nombre) return mensaje('msgCuenta', 'Ingresa un nombre.', true);
-    if (!['modelo', 'local'].includes(rol)) return mensaje('msgCuenta', 'Tipo de cuenta no válido.', true);
     const region = $('cuentaRegion').value;
     const comuna = $('cuentaComuna').value;
+
+    if (!nombre) return mensaje('msgCuenta', 'Ingresa un nombre.', true);
+    const errU = errorUsuario(usuario);
+    if (errU) return mensaje('msgCuenta', errU, true);
+    const errC = errorClave(clave, $('cuentaClave2').value, usuario);
+    if (errC) return mensaje('msgCuenta', errC, true);
+    if (!['modelo', 'local'].includes(rol)) return mensaje('msgCuenta', 'Tipo de cuenta no válido.', true);
     if (!ubicacionValida(region, comuna)) return mensaje('msgCuenta', 'Selecciona una región y una comuna de la lista.', true);
 
-    estado.cuentas.push({
-        id: estado.siguienteCuenta++,
-        nombre,
-        rol,
-        region,
-        comuna,
-        habilitada: true,
-        suscripcion: false
-    });
-    evento.currentTarget.reset();
+    try {
+        await nuevaCuenta({ nombre, usuario, rol, clave, region, comuna });
+    } catch (e) {
+        return mensaje('msgCuenta', e.message, true);
+    }
+    $('formCuenta').reset();
     poblarComunas($('cuentaComuna'), '', 'Selecciona una comuna');
-    mensaje('msgCuenta', 'Cuenta creada.', false);
+    mensaje('msgCuenta', 'Cuenta creada. Entrega el usuario y la contraseña a la persona.', false);
     renderAdmin();
 }
 
@@ -445,6 +571,7 @@ function renderAdmin() {
 
         tbody.appendChild(el('tr', {},
             el('td', { text: c.nombre }),
+            el('td', { text: c.usuario }),
             el('td', { text: ROLES[c.rol] }),
             el('td', { text: c.comuna ? c.comuna + ', ' + c.region : '—' }),
             el('td', {}, etiquetaEstado),
@@ -452,6 +579,172 @@ function renderAdmin() {
             el('td', {}, acciones)
         ));
     });
+}
+
+/* ---------- Sello de agua (configurado por el Administrador) ---------- */
+
+function dibujarMarca(ctx, ancho, alto, cfg) {
+    const texto = cfg.texto;
+    let tamano = Math.round(TAMANOS_MARCA[cfg.tamano] * alto);
+    const margen = Math.round(ancho * 0.04);
+
+    ctx.save();
+    ctx.globalAlpha = cfg.opacidad / 100;
+    const fuente = px => `bold ${px}px "Segoe UI", Arial, sans-serif`;
+    ctx.font = fuente(tamano);
+    if (cfg.posicion !== 'diagonal') {
+        // El texto nunca debe salirse de la foto
+        while (tamano > 10 && ctx.measureText(texto).width > ancho - margen * 2) {
+            tamano -= 2;
+            ctx.font = fuente(tamano);
+        }
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
+    ctx.lineWidth = Math.max(2, tamano / 10);
+    ctx.lineJoin = 'round';
+    ctx.textBaseline = 'middle';
+
+    const sello = (x, y, alineacion) => {
+        ctx.textAlign = alineacion;
+        ctx.strokeText(texto, x, y);
+        ctx.fillText(texto, x, y);
+    };
+
+    switch (cfg.posicion) {
+        case 'centro':
+            sello(ancho / 2, alto / 2, 'center');
+            break;
+        case 'abajo-derecha':
+            sello(ancho - margen, alto - margen - tamano / 2, 'right');
+            break;
+        case 'abajo-izquierda':
+            sello(margen, alto - margen - tamano / 2, 'left');
+            break;
+        case 'arriba-izquierda':
+            sello(margen, margen + tamano / 2, 'left');
+            break;
+        case 'diagonal': {
+            ctx.translate(ancho / 2, alto / 2);
+            ctx.rotate(-Math.PI / 6);
+            const anchoTexto = ctx.measureText(texto).width;
+            const pasoY = tamano * 3.2;
+            const pasoX = anchoTexto + tamano * 2;
+            const radio = Math.hypot(ancho, alto) / 2;
+            let fila = 0;
+            for (let y = -radio; y <= radio; y += pasoY, fila++) {
+                const desfase = (fila % 2) * pasoX / 2;
+                for (let x = -radio - desfase; x <= radio; x += pasoX) sello(x, y, 'left');
+            }
+            break;
+        }
+    }
+    ctx.restore();
+}
+
+const cacheMarca = new Map();
+
+function claveMarca() {
+    const m = estado.marcaAgua;
+    return [m.texto, m.posicion, m.tamano, m.opacidad].join('|');
+}
+
+// Devuelve la URL de la foto con el sello aplicado (o la original si el sello está desactivado)
+function urlConMarca(url) {
+    if (!estado.marcaAgua.activa) return Promise.resolve(url);
+    const llave = claveMarca() + '#' + url;
+    if (cacheMarca.has(llave)) return cacheMarca.get(llave);
+
+    const cfg = { ...estado.marcaAgua };
+    const promesa = new Promise((resolver, rechazar) => {
+        const img = new Image();
+        img.onload = () => {
+            const lienzo = document.createElement('canvas');
+            lienzo.width = FOTO_ANCHO;
+            lienzo.height = FOTO_ALTO;
+            const ctx = lienzo.getContext('2d');
+            ctx.drawImage(img, 0, 0, FOTO_ANCHO, FOTO_ALTO);
+            dibujarMarca(ctx, FOTO_ANCHO, FOTO_ALTO, cfg);
+            lienzo.toBlob(blob => {
+                if (blob) resolver(URL.createObjectURL(blob));
+                else rechazar(new Error('No se pudo aplicar el sello.'));
+            }, 'image/jpeg', 0.88);
+        };
+        img.onerror = () => rechazar(new Error('No se pudo leer la foto.'));
+        img.src = url;
+    });
+    cacheMarca.set(llave, promesa);
+    return promesa;
+}
+
+function vaciarCacheMarca() {
+    cacheMarca.forEach(p => p.then(u => URL.revokeObjectURL(u)).catch(() => {}));
+    cacheMarca.clear();
+}
+
+// Fotos públicas: si el sello está activo no se muestra jamás la foto sin sello (ni como respaldo)
+function ponerFoto(img, url) {
+    urlConMarca(url).then(u => { img.src = u; }).catch(() => { img.removeAttribute('src'); });
+}
+
+function leerFormularioMarca() {
+    const pos = document.querySelector('input[name="marcaPos"]:checked');
+    const tam = document.querySelector('input[name="marcaTam"]:checked');
+    return {
+        activa: $('marcaActiva').checked,
+        texto: $('marcaTexto').value.trim(),
+        posicion: pos ? pos.value : 'abajo-derecha',
+        tamano: tam ? tam.value : 'M',
+        opacidad: Number($('marcaOpacidad').value)
+    };
+}
+
+function cargarFormularioMarca() {
+    const m = estado.marcaAgua;
+    $('marcaActiva').checked = m.activa;
+    $('marcaTexto').value = m.texto;
+    document.querySelector('input[name="marcaPos"][value="' + m.posicion + '"]').checked = true;
+    document.querySelector('input[name="marcaTam"][value="' + m.tamano + '"]').checked = true;
+    $('marcaOpacidad').value = m.opacidad;
+    $('marcaOpacidadVal').textContent = m.opacidad + '%';
+    mensaje('msgMarca', '', false);
+    dibujarVistaPreviaMarca();
+}
+
+function dibujarVistaPreviaMarca() {
+    const lienzo = $('marcaPreview');
+    const ctx = lienzo.getContext('2d');
+    const degradado = ctx.createLinearGradient(0, 0, lienzo.width, lienzo.height);
+    degradado.addColorStop(0, '#5a4a2a');
+    degradado.addColorStop(1, '#1d1d1d');
+    ctx.fillStyle = degradado;
+    ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.beginPath();
+    ctx.arc(lienzo.width / 2, lienzo.height * 0.38, lienzo.width * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(lienzo.width * 0.22, lienzo.height * 0.58, lienzo.width * 0.56, lienzo.height * 0.4);
+
+    const cfg = leerFormularioMarca();
+    if (cfg.texto) dibujarMarca(ctx, lienzo.width, lienzo.height, cfg);
+}
+
+function aplicarMarca(evento) {
+    evento.preventDefault();
+    if (rolActual() !== 'admin') return;
+    const cfg = leerFormularioMarca();
+    if (cfg.activa && !cfg.texto) return mensaje('msgMarca', 'Ingresa el texto del sello.', true);
+    if (!POSICIONES_MARCA.includes(cfg.posicion) || !(cfg.tamano in TAMANOS_MARCA)) {
+        return mensaje('msgMarca', 'Configuración no válida.', true);
+    }
+    if (!(cfg.opacidad >= 10 && cfg.opacidad <= 80)) return mensaje('msgMarca', 'La opacidad debe estar entre 10% y 80%.', true);
+
+    estado.marcaAgua = { ...cfg, texto: cfg.texto || estado.marcaAgua.texto };
+    vaciarCacheMarca();
+    renderVitrina();
+    mensaje('msgMarca', cfg.activa
+        ? 'Sello aplicado a las fotos de la vitrina y las fichas.'
+        : 'Sello desactivado: las fotos se muestran sin sello.', false);
 }
 
 /* ---------- Paneles de Modelo y Local ---------- */
@@ -462,6 +755,12 @@ function poblarSelect(id, categorias) {
     categorias.forEach(cat => {
         select.appendChild(el('option', { text: NOMBRES_SERVICIO[cat], attrs: { value: cat } }));
     });
+}
+
+function leerAtencion(rol) {
+    return Array.from(document.querySelectorAll('input[name="' + rol + 'Atencion"]:checked'))
+        .map(i => i.value)
+        .filter(v => v in ATENCION);
 }
 
 function prepararPanel(rol) {
@@ -488,11 +787,20 @@ function prepararPanel(rol) {
             $(rol + 'Servicio').value = pub.categoria;
             $(rol + 'Desc').value = pub.desc;
             $(rol + 'Wsp').value = pub.wsp;
+            $(rol + 'Productos').value = pub.productos;
+            $(rol + 'Horarios').value = pub.horarios;
+            document.querySelectorAll('input[name="' + rol + 'Atencion"]').forEach(i => {
+                i.checked = pub.atencion.includes(i.value);
+            });
             $(rol + 'Consent').checked = !!pub.consent;
             borrador.servicios = pub.servicios.map(s => ({ ...s }));
             borrador.fotos = [...pub.fotos];
             if (rol === 'local') $('localPromo').value = pub.promo || '';
-            if (rol === 'modelo') borrador.videos = pub.videos.map(v => ({ ...v }));
+            if (rol === 'modelo') {
+                $('modeloEdad').value = pub.edad;
+                $('modeloMedidas').value = pub.medidas;
+                borrador.videos = pub.videos.map(v => ({ ...v }));
+            }
         } else if (ubicacionValida(cuenta.region, cuenta.comuna)) {
             // Primera publicación: parte con la ubicación con que se registró la cuenta
             $(rol + 'Region').value = cuenta.region;
@@ -575,7 +883,7 @@ function procesarFoto(archivo) {
     });
 }
 
-// Mismo procesamiento y límites para Modelo y Local
+// Mismo procesamiento para Modelo (máx. 6) y Local (máx. 8)
 async function subirFotos(rol, evento) {
     const input = evento.currentTarget;
     const archivos = Array.from(input.files);
@@ -583,10 +891,11 @@ async function subirFotos(rol, evento) {
     if (!puedePublicar(rol)) return;
 
     const msgId = rol === 'modelo' ? 'msgModelo' : 'msgLocal';
+    const maximo = MAX_FOTOS[rol];
     const fotos = borradores[rol].fotos;
     for (const archivo of archivos) {
-        if (fotos.length >= MAX_FOTOS) {
-            mensaje(msgId, 'Máximo ' + MAX_FOTOS + ' fotos.', true);
+        if (fotos.length >= maximo) {
+            mensaje(msgId, 'Máximo ' + maximo + ' fotos.', true);
             break;
         }
         if (!TIPOS_FOTO.includes(archivo.type)) {
@@ -672,6 +981,9 @@ function guardarPublicacion(rol, evento) {
     const comuna = $(rol + 'Comuna').value;
     const categoria = $(rol + 'Servicio').value;
     const desc = $(rol + 'Desc').value.trim();
+    const productos = $(rol + 'Productos').value.trim();
+    const horarios = $(rol + 'Horarios').value.trim();
+    const atencion = leerAtencion(rol);
     const wsp = normalizarWhatsapp($(rol + 'Wsp').value);
     const borrador = borradores[rol];
 
@@ -679,6 +991,8 @@ function guardarPublicacion(rol, evento) {
     if (!ubicacionValida(region, comuna)) return mensaje(msgId, 'Selecciona una región y una comuna de la lista.', true);
     if (!desc) return mensaje(msgId, 'Ingresa una descripción.', true);
     if (!CATEGORIAS_POR_ROL[rol].includes(categoria)) return mensaje(msgId, 'Categoría no válida.', true);
+    if (!horarios) return mensaje(msgId, 'Ingresa los horarios de atención.', true);
+    if (atencion.length === 0) return mensaje(msgId, 'Marca al menos un tipo de atención.', true);
     if (!wsp) return mensaje(msgId, 'Ingresa un celular chileno válido (ej: 987654321).', true);
 
     const datos = {
@@ -689,14 +1003,23 @@ function guardarPublicacion(rol, evento) {
         comuna,
         categoria,
         desc,
+        productos,
+        horarios,
+        atencion,
         wsp,
         servicios: borrador.servicios.map(s => ({ ...s })),
         activo: true
     };
 
     if (rol === 'modelo') {
+        const edad = Number($('modeloEdad').value);
+        if ($('modeloEdad').value === '' || !Number.isInteger(edad) || edad < 18 || edad > 99) {
+            return mensaje(msgId, 'La edad debe ser un número entre 18 y 99.', true);
+        }
         if (borrador.fotos.length === 0) return mensaje(msgId, 'Sube al menos una foto.', true);
         if (!$('modeloConsent').checked) return mensaje(msgId, 'Debes aceptar la declaración para publicar.', true);
+        datos.edad = edad;
+        datos.medidas = $('modeloMedidas').value.trim();
         datos.fotos = [...borrador.fotos];
         datos.videos = borrador.videos.map(v => ({ ...v }));
         datos.consent = true;
@@ -725,17 +1048,51 @@ function guardarPublicacion(rol, evento) {
 
 /* ---------- Vitrina (modo estándar, siempre visible) ---------- */
 
+// Datos que se muestran al pasar el cursor sobre la foto y en la ficha
+function filasInfo(pub) {
+    const filas = [];
+    if (pub.tipo === 'modelo') {
+        filas.push(['Edad', pub.edad + ' años']);
+        if (pub.medidas) filas.push(['Medidas', pub.medidas]);
+    }
+    const servicios = pub.servicios.map(s => s.nombre + ' ' + formatoPrecio(s.precio)).join(' · ');
+    filas.push(['Servicio', NOMBRES_SERVICIO[pub.categoria] + (servicios ? ': ' + servicios : '')]);
+    if (pub.productos) filas.push(['Productos', pub.productos]);
+    filas.push(['Horarios', pub.horarios]);
+    filas.push(['Atención', pub.atencion.map(a => ATENCION[a]).join(', ')]);
+    return filas;
+}
+
+function crearInfoFlotante(pub) {
+    const lista = el('dl');
+    filasInfo(pub).forEach(([clave, valor]) => lista.append(el('dt', { text: clave }), el('dd', { text: valor })));
+    return el('div', { class: 'media-info', attrs: { role: 'group', 'aria-label': 'Datos de ' + pub.nombre } }, lista);
+}
+
 function crearTarjeta(pub) {
-    const marco = el('div', { class: 'media-frame' });
+    // Marco con foto + contador arriba a la derecha + datos flotantes al pasar el cursor / tocar
+    const marco = el('div', { class: 'media-frame con-info', attrs: { tabindex: '0' } });
     if (pub.fotos.length > 0) {
-        marco.appendChild(el('img', {
-            attrs: { src: pub.fotos[0], alt: 'Foto de ' + pub.nombre, loading: 'lazy' }
+        const img = el('img', { attrs: { alt: 'Foto de ' + pub.nombre, loading: 'lazy' } });
+        ponerFoto(img, pub.fotos[0]);
+        marco.appendChild(img);
+        marco.appendChild(el('span', {
+            class: 'badge-fotos',
+            text: pub.fotos.length + (pub.fotos.length === 1 ? ' foto' : ' fotos')
         }));
     } else {
         marco.classList.add('monograma');
-        marco.textContent = pub.nombre.charAt(0).toUpperCase();
+        marco.appendChild(el('span', { class: 'monograma-letra', text: pub.nombre.charAt(0).toUpperCase() }));
     }
     if (pub.tipo === 'local' && pub.promo) marco.appendChild(el('span', { class: 'badge-promo', text: 'PROMO' }));
+    marco.appendChild(crearInfoFlotante(pub));
+    marco.addEventListener('click', () => marco.classList.toggle('abierto'));
+    marco.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            marco.classList.toggle('abierto');
+        }
+    });
 
     const meta = [pub.tipo === 'modelo' ? 'Modelo' : 'Local', pub.comuna];
 
@@ -807,24 +1164,22 @@ function abrirFicha(pub) {
         el('p', { text: pub.desc })
     );
 
+    const datos = el('dl', { class: 'ficha-datos' });
+    filasInfo(pub).forEach(([clave, valor]) => datos.append(el('dt', { text: clave }), el('dd', { text: valor })));
+    cont.append(datos);
+
     if (pub.tipo === 'local' && pub.promo) {
         cont.append(el('p', { class: 'lock-box', text: 'Promoción: ' + pub.promo }));
     }
 
-    if (pub.servicios.length > 0) {
-        const lista = el('ul', { class: 'svc-list' });
-        pub.servicios.forEach(s => lista.appendChild(el('li', {},
-            el('span', { text: s.nombre }),
-            el('span', { class: 'precio', text: formatoPrecio(s.precio) })
-        )));
-        cont.append(el('h3', { class: 'perfil-titulo', text: 'Servicios y valores' }), lista);
-    }
-
     if (pub.fotos.length > 0) {
         const grid = el('div', { class: 'perfil-grid' });
-        pub.fotos.forEach((url, i) => grid.appendChild(el('div', { class: 'media-frame' },
-            el('img', { attrs: { src: url, alt: 'Foto ' + (i + 1) + ' de ' + pub.nombre, loading: 'lazy' } }))));
-        cont.append(el('h3', { class: 'perfil-titulo', text: 'Fotos' }), grid);
+        pub.fotos.forEach((url, i) => {
+            const img = el('img', { attrs: { alt: 'Foto ' + (i + 1) + ' de ' + pub.nombre, loading: 'lazy' } });
+            ponerFoto(img, url);
+            grid.appendChild(el('div', { class: 'media-frame' }, img));
+        });
+        cont.append(el('h3', { class: 'perfil-titulo', text: 'Fotos (' + pub.fotos.length + ')' }), grid);
     }
 
     if (pub.videos.length > 0) {
@@ -853,15 +1208,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     poblarRegiones($('filtroRegion'), 'Todas las regiones');
     poblarComunas($('filtroComuna'), '', 'Todas las comunas');
-    poblarRegiones($('cuentaRegion'), 'Selecciona una región');
-    poblarComunas($('cuentaComuna'), '', 'Selecciona una comuna');
-    $('cuentaRegion').addEventListener('change', () => {
-        poblarComunas($('cuentaComuna'), $('cuentaRegion').value, 'Selecciona una comuna');
-    });
-    ['modelo', 'local'].forEach(rol => {
-        poblarRegiones($(rol + 'Region'), 'Selecciona una región');
-        poblarComunas($(rol + 'Comuna'), '', 'Selecciona una comuna');
-        $(rol + 'Region').addEventListener('change', () => cambiarRegionFormulario(rol));
+    ['cuenta', 'modelo', 'local'].forEach(prefijo => {
+        poblarRegiones($(prefijo + 'Region'), 'Selecciona una región');
+        poblarComunas($(prefijo + 'Comuna'), '', 'Selecciona una comuna');
+        $(prefijo + 'Region').addEventListener('change', () => cambiarRegionFormulario(prefijo));
     });
     $('filtroRegion').addEventListener('change', cambiarRegionFiltro);
     $('filtroComuna').addEventListener('change', cambiarComunaFiltro);
@@ -875,9 +1225,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('loginCerrar').addEventListener('click', () => $('loginDialog').close());
     $('perfilCerrar').addEventListener('click', () => $('perfilDialog').close());
     $('formLogin').addEventListener('submit', entrar);
-    document.querySelectorAll('input[name="loginRol"]').forEach(r => {
-        r.addEventListener('change', poblarCuentasLogin);
-    });
+    $('formAdminInicial').addEventListener('submit', crearAdminInicial);
 
     document.querySelectorAll('[data-categoria]').forEach(nodo => {
         nodo.addEventListener('click', evento => {
@@ -887,6 +1235,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     $('formCuenta').addEventListener('submit', crearCuenta);
+    $('formMarca').addEventListener('submit', aplicarMarca);
+    $('formMarca').addEventListener('input', () => {
+        $('marcaOpacidadVal').textContent = $('marcaOpacidad').value + '%';
+        dibujarVistaPreviaMarca();
+    });
     $('formModelo').addEventListener('submit', e => guardarPublicacion('modelo', e));
     $('formLocal').addEventListener('submit', e => guardarPublicacion('local', e));
     $('modeloServAdd').addEventListener('click', () => agregarServicio('modelo'));
@@ -894,6 +1247,13 @@ document.addEventListener('DOMContentLoaded', () => {
     $('modeloFoto').addEventListener('change', e => subirFotos('modelo', e));
     $('localFoto').addEventListener('change', e => subirFotos('local', e));
     $('modeloVideo').addEventListener('change', subirVideo);
+
+    // Al tocar fuera de una foto se cierran los datos abiertos (pantallas táctiles)
+    document.addEventListener('click', e => {
+        document.querySelectorAll('.media-frame.abierto').forEach(m => {
+            if (!m.contains(e.target)) m.classList.remove('abierto');
+        });
+    });
 
     renderVitrina();
 });

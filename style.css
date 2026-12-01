@@ -389,6 +389,7 @@ label {
 
 input[type="text"],
 input[type="tel"],
+input[type="password"],
 input[type="number"],
 input[type="date"],
 select,
@@ -506,7 +507,8 @@ input[type="file"] {
 .badge-promo {
     position: absolute;
     top: 10px;
-    right: 10px;
+    left: 10px;
+    z-index: 2;
     background: var(--border-gold);
     color: #000;
     font-size: 11px;
@@ -813,5 +815,137 @@ select:disabled {
 @media (max-width: 480px) {
     .geo-campo {
         flex: 1 1 100%;
+    }
+}
+
+
+/* ==========================================
+   FASE 4: CONTADOR DE FOTOS, DATOS FLOTANTES, SELLO DE AGUA
+   ========================================== */
+
+/* Cantidad de fotos cargadas: arriba a la derecha de la imagen */
+.badge-fotos {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid var(--border-gold);
+    color: var(--text-gold);
+    font-size: 12px;
+    font-weight: bold;
+    line-height: 1;
+    padding: 5px 8px;
+    border-radius: 12px;
+    pointer-events: none;
+}
+
+.media-frame.con-info {
+    cursor: pointer;
+}
+
+.media-frame.con-info:focus-visible {
+    outline: 2px solid var(--border-gold);
+    outline-offset: 2px;
+}
+
+.monograma-letra {
+    line-height: 1;
+}
+
+/* Datos flotantes: aparecen al pasar el cursor, al enfocar con teclado o al tocar */
+.media-info {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 10px 12px;
+    background: rgba(0, 0, 0, 0.9);
+    border-top: 2px solid var(--border-gold);
+    color: var(--text-white);
+    font-size: 13px;
+    font-weight: normal;
+    line-height: 1.4;
+    text-align: left;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px);
+    transition: opacity 0.2s, transform 0.2s, visibility 0.2s;
+}
+
+.media-frame.con-info:hover .media-info,
+.media-frame.con-info:focus-visible .media-info,
+.media-frame.con-info.abierto .media-info {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+}
+
+.media-info dl,
+.ficha-datos {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 10px;
+    margin: 0;
+}
+
+.media-info dt,
+.ficha-datos dt {
+    color: var(--border-gold);
+    font-weight: bold;
+}
+
+.media-info dd,
+.ficha-datos dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.ficha-datos {
+    background: var(--panel-black);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 12px;
+    margin: 12px 0;
+    font-size: 14px;
+}
+
+/* Sello de agua (administrador) */
+.marca-layout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: flex-start;
+}
+
+.marca-controles {
+    flex: 1 1 280px;
+    min-width: 0;
+}
+
+.marca-vista {
+    flex: 0 1 240px;
+    width: 240px;
+    max-width: 100%;
+}
+
+.media-frame canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: var(--border-gold);
+}
+
+@media (max-width: 600px) {
+    .marca-vista {
+        flex: 1 1 100%;
+        width: 100%;
     }
 }
