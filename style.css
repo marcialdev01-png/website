@@ -952,7 +952,10 @@ input[type="range"] {
 }
 
 /* ---------- Fase 5: contacto ---------- */
-.btn-contacto { padding: 8px 14px; font-size: 14px; }
+.btn-contacto { background: rgba(212, 175, 55, 0.12); color: var(--text-gold); border: 1px solid var(--border-gold); border-radius: 4px; padding: 8px 14px; font-size: 14px; font-weight: bold; cursor: pointer; }
+.btn-contacto:hover, .btn-contacto:focus-visible { background: var(--border-gold); color: #000; }
+.btn-contacto .txt-corto { display: none; }
+@media (max-width: 760px) { .btn-contacto .txt-largo { display: none; } .btn-contacto .txt-corto { display: inline; } }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 520px) { .form-row { grid-template-columns: 1fr; } }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
