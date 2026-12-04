@@ -1,0 +1,9 @@
+# Secretos y archivos locales: NUNCA subir al repositorio
+.env
+.env.*
+*.pem
+*.key
+supabase/.temp/
+supabase/.branches/
+node_modules/
+*.log

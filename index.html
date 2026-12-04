@@ -5,11 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Portal Dulces &amp; Cariñosas | Directorio de Servicios y Locales</title>
     <meta name="description" content="Directorio para mayores de 18 años que conecta modelos y locales con personas que buscan servicios en Chile.">
+    <!-- Seguridad: CSP (solo código propio; sin scripts/estilos en línea), sin referrer hacia terceros -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://*.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'">
+    <meta name="referrer" content="no-referrer">
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#0a0a0a">
     <link rel="stylesheet" href="style.css">
+    <script src="config.js"></script>
     <script src="comunas.js" defer></script>
     <script src="script.js" defer></script>
+    <script src="contacto.js" defer></script>
 </head>
 <body>
 
@@ -51,6 +56,7 @@
 
             <!-- Arriba a la derecha: acceso a cuenta + menú -->
             <div class="header-actions">
+                <button type="button" class="btn-gold btn-contacto" id="btnContacto" aria-haspopup="dialog">Contacto</button>
                 <button type="button" class="btn-outline btn-login" id="btnLogin" aria-haspopup="dialog">Ingresar</button>
                 <button type="button" class="hamburger" id="menuToggle"
                         aria-label="Abrir menú de servicios" aria-controls="navMenu" aria-expanded="false">&#9776;</button>
@@ -443,6 +449,45 @@
         </form>
     </dialog>
 
+    <!-- CONTACTO: modelos y locales escriben al equipo (llega a nuestro correo) -->
+    <dialog id="contactoDialog" aria-label="Contacto">
+        <button type="button" class="btn-outline dialog-close" id="contCerrar" aria-label="Cerrar">&#10005;</button>
+        <form id="formContacto" novalidate>
+            <h2 class="perfil-titulo">Contáctanos</h2>
+            <p class="muted">¿Eres modelo o tienes un local? Cuéntanos qué ofreces y cuáles son tus valores; te respondemos por correo.</p>
+            <p class="form-msg error" id="contAviso" role="status" hidden>⚠ El envío aún no está configurado en este sitio (falta conectar el servidor de correo).</p>
+            <div class="form-group">
+                <label for="contTipo">Soy:</label>
+                <select id="contTipo" required><option value="modelo">Modelo</option><option value="local">Local</option></select>
+            </div>
+            <div class="form-group">
+                <label for="contNombre">Nombre o alias / nombre del local:</label>
+                <input type="text" id="contNombre" maxlength="60" autocomplete="off" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label for="contRegion">Región:</label><select id="contRegion" required></select></div>
+                <div class="form-group"><label for="contComuna">Comuna:</label><select id="contComuna" required></select></div>
+            </div>
+            <div class="form-group">
+                <label for="contDescripcion">Descripción <span class="muted" id="contDescCuenta">0/600</span></label>
+                <textarea id="contDescripcion" rows="4" maxlength="600" required></textarea>
+            </div>
+            <div class="form-group">
+                <label for="contValores">Valores <span class="muted" id="contValCuenta">0/400</span></label>
+                <textarea id="contValores" rows="3" maxlength="400" placeholder="Ej.: 30 min $30.000 · 1 hora $50.000" required></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group"><label for="contWsp">WhatsApp:</label><input type="tel" id="contWsp" maxlength="16" placeholder="9 1234 5678" autocomplete="tel" required></div>
+                <div class="form-group"><label for="contEmail">Correo:</label><input type="email" id="contEmail" maxlength="120" autocomplete="email" required></div>
+            </div>
+            <!-- Señuelo anti-bots: las personas no lo ven ni lo completan -->
+            <div class="hp" aria-hidden="true"><label for="contWeb">No completar</label><input type="text" id="contWeb" tabindex="-1" autocomplete="off"></div>
+            <label class="check-label"><input type="checkbox" id="contConsent" required> Soy mayor de 18 años y acepto que usen estos datos solo para responderme.</label>
+            <p class="form-msg" id="msgContacto" role="alert"></p>
+            <button type="submit" class="btn-gold" id="contEnviar">Enviar</button>
+        </form>
+    </dialog>
+
     <!-- FICHA COMPLETA -->
     <dialog id="perfilDialog" aria-label="Ficha completa">
         <button type="button" class="btn-outline dialog-close" id="perfilCerrar" aria-label="Cerrar ficha">&#10005;</button>
@@ -451,6 +496,7 @@
 
     <footer>
         <p>&copy; 2026 Portal Dulces &amp; Cariñosas. Solo para mayores de 18 años.</p>
+        <p><button type="button" class="link-btn" id="footContacto">Contacto</button></p>
         <p class="muted">Términos, privacidad y canal de denuncias: pendientes de redacción antes del lanzamiento.</p>
     </footer>
 

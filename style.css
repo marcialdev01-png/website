@@ -389,6 +389,7 @@ label {
 
 input[type="text"],
 input[type="tel"],
+input[type="email"],
 input[type="password"],
 input[type="number"],
 input[type="date"],
@@ -948,4 +949,17 @@ input[type="range"] {
         flex: 1 1 100%;
         width: 100%;
     }
+}
+
+/* ---------- Fase 5: contacto ---------- */
+.btn-contacto { padding: 8px 14px; font-size: 14px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .form-row { grid-template-columns: 1fr; } }
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.link-btn { background: none; border: 0; padding: 4px; color: var(--border-gold); text-decoration: underline; cursor: pointer; font: inherit; }
+#contactoDialog textarea { width: 100%; box-sizing: border-box; }
+@media (max-width: 420px) {
+    .header-actions { gap: 6px; }
+    .btn-contacto, .btn-login { padding: 6px 9px; font-size: 13px; }
+    .header-actions .hamburger { padding: 4px 8px; }
 }
